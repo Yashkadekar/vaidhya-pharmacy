@@ -1,0 +1,64 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int            @id @default(autoincrement())
+  name         String
+  email        String         @unique
+  phone        String?        @default("")
+  passwordHash String
+  role         String         @default("customer")
+  createdAt    DateTime       @default(now())
+  orders       Order[]
+  prescriptions Prescription[]
+
+  @@map("users")
+}
+
+model Product {
+  id                   Int      @id @default(autoincrement())
+  name                 String
+  category             String   @default("Healthcare")
+  description          String   @default("")
+  price                Float
+  stock                Int      @default(0)
+  prescriptionRequired Boolean  @default(false)
+  imageUrl             String   @default("")
+  active               Boolean  @default(true)
+  createdAt            DateTime @default(now())
+
+  @@map("products")
+}
+
+model Order {
+  id               Int      @id @default(autoincrement())
+  userId           Int
+  user             User     @relation(fields: [userId], references: [id])
+  itemsJson        String
+  total            Float
+  address          String
+  paymentMethod    String   @default("COD")
+  status           String   @default("Pending")
+  prescriptionPath String?
+  createdAt        DateTime @default(now())
+
+  @@map("orders")
+}
+
+model Prescription {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  user         User     @relation(fields: [userId], references: [id])
+  storedName   String
+  originalName String
+  status       String   @default("Pending review")
+  createdAt    DateTime @default(now())
+
+  @@map("prescriptions")
+}
