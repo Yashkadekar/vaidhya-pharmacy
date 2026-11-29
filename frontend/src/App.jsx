@@ -55,7 +55,152 @@ function App(){
 
 function Footer(){return <footer id="contact"><div className="wrap footgrid"><div><div className="brand inverse"><span className="brandmark"><Activity/></span><span>Vaidhya <b>Pharmacy</b><small>Your Trusted Healthcare Partner</small></span></div><p>Everyday healthcare, made more accessible.</p></div><div><b>Contact</b><p><Phone size={15}/> 99819 22469</p><p><MapPin size={15}/> 3662-E, Sector Sudama Nagar</p><small>Store timings and delivery coverage to be confirmed.</small></div><div><b>Customer care</b><p>Orders & delivery</p><p>Prescription assistance</p><p>Returns & refunds policy</p></div></div><div className="copyright">© {new Date().getFullYear()} Vaidhya Pharmacy. All rights reserved.</div></footer>}
 function Auth({onLogin,onRegister}){const [mode,setMode]=useState('login'),[form,setForm]=useState({name:'',email:'',phone:'',password:''}),[err,setErr]=useState(''),[busy,setBusy]=useState(false);const nav=useNavigate();const change=e=>setForm({...form,[e.target.name]:e.target.value});const submit=async e=>{e.preventDefault();setErr('');setBusy(true);try{if(mode==='login'){const u=await onLogin(form.email,form.password);nav(u?.role==='admin'?'/admin':'/')}else{await onRegister(form);nav('/')}}catch(e){setErr(e.response?.data?.detail||'Could not sign in. Please try again.')}finally{setBusy(false)}};return <div className="authpage"><form className="authcard" onSubmit={submit}><span className="eyebrow">WELCOME TO VAIDHYA</span><h2>{mode==='login'?'Welcome back':'Create your account'}</h2><p>Sign in to manage your orders and healthcare essentials.</p>{mode==='register'&&<><label>Full name<input name="name" required value={form.name} onChange={change}/></label><label>Phone number<input name="phone" value={form.phone} onChange={change}/></label></>}<label>Email address<input name="email" type="email" required value={form.email} onChange={change}/></label><label>Password<input name="password" type="password" minLength="8" required value={form.password} onChange={change}/></label>{err&&<div className="error">{err}</div>}<button className="btn full" disabled={busy}>{busy?'Please wait…':mode==='login'?'Sign in':'Create account'}</button><button type="button" className="switch" onClick={()=>setMode(mode==='login'?'register':'login')}>{mode==='login'?'New here? Create an account':'Already registered? Sign in'}</button><small className="muted">Customer accounts cannot access the admin dashboard.</small></form></div>}
-function Cart({cart,setCart,user,refresh}){const [address,setAddress]=useState(''),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false),[rx,setRx]=useState(null);const nav=useNavigate();const total=cart.reduce((s,p)=>s+p.price*p.qty,0);const needsRx=cart.some(p=>p.prescription_required);const place=async()=>{if(!user){nav('/login');return}setBusy(true);setMsg('');try{const r=await api.post('/orders',{items:cart.map(p=>({product_id:p.id,quantity:p.qty})),address,payment_method:'COD',prescription_id:rx});setMsg(`Order #${r.data.id} placed. Status: ${r.data.status}`);setCart([]);refresh()}catch(e){setMsg(e.response?.data?.detail||'Could not place order')}finally{setBusy(false)}};return <main className="wrap page"><span className="eyebrow">YOUR SELECTION</span><h1>Shopping cart</h1>{!cart.length?<div className="emptybox">Your cart is empty. <Link to="/">Continue shopping</Link></div>:<div className="cartlayout"><div className="panel">{cart.map(p=><div className="cartrow" key={p.id}><img src={p.image_url}/><div className="grow"><b>{p.name}</b><small>{money(p.price)} each</small><button className="textbtn" onClick={()=>setCart(cart.filter(x=>x.id!==p.id))}>Remove</button></div><div className="qty"><button onClick={()=>setCart(cart.map(x=>x.id===p.id?{...x,qty:Math.max(1,x.qty-1)}:x))}>−</button>{p.qty}<button onClick={()=>setCart(cart.map(x=>x.id===p.id?{...x,qty:Math.min(50,x.qty+1)}:x))}>+</button></div></div>)}</div><div className="panel summary"><h3>Order summary</h3><div className="sumline"><span>Subtotal</span><b>{money(total)}</b></div><div className="sumline"><span>Delivery</span><span>Calculated later</span></div><label>Delivery address<textarea value={address} onChange={e=>setAddress(e.target.value)} placeholder="Enter full delivery address"/></label>{needsRx&&<label>Prescription ID (upload first)<input type="number" value={rx||''} onChange={e=>setRx(Number(e.target.value)||null)}/><small>Upload at Prescription page; pharmacist review is required.</small></label>}<div className="sumline total"><span>Total</span><b>{money(total)}</b></div><button className="btn full" disabled={busy||address.trim().length<10} onClick={place}>{busy?'Placing…':'Place COD order'}</button>{msg&&<p className="notice">{msg}</p>}</div></div>}</main>}
+function Cart({cart,setCart,user,refresh}){
+  const [address,setAddress]=useState('');
+  const [msg,setMsg]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [rx,setRx]=useState(null);
+  const nav=useNavigate();
+  const total=cart.reduce((s,p)=>s+p.price*p.qty,0);
+  const needsRx=cart.some(p=>p.prescription_required);
+
+  const place=async()=>{
+    if(!user){
+      setMsg('Please sign in or create an account to place your order.');
+      setTimeout(()=>nav('/login'), 1200);
+      return;
+    }
+    if(!address || address.trim().length < 5){
+      setMsg('Please enter a delivery address (at least 5 characters).');
+      return;
+    }
+    if(needsRx && !rx){
+      setMsg('Please upload your doctor prescription on the Prescription page and enter the Reference ID below.');
+      return;
+    }
+    setBusy(true);
+    setMsg('');
+    try{
+      const r=await api.post('/orders',{
+        items:cart.map(p=>({product_id:p.id,quantity:p.qty})),
+        address:address.trim(),
+        payment_method:'COD',
+        prescription_id:rx
+      });
+      setMsg(`✅ Order #${r.data.id} placed successfully! Status: ${r.data.status}`);
+      setCart([]);
+      refresh();
+    }catch(e){
+      setMsg(e.response?.data?.detail||'Could not place order. Please try again.');
+    }finally{
+      setBusy(false);
+    }
+  };
+
+  const fillSampleAddress = () => {
+    setAddress('3662-E, Sector Sudama Nagar, Indore, MP - 452009');
+  };
+
+  return (
+    <main className="wrap page">
+      <span className="eyebrow">YOUR SELECTION</span>
+      <h1>Shopping cart</h1>
+      {!cart.length ? (
+        <div className="emptybox">
+          Your cart is empty. <Link to="/">Continue shopping</Link>
+        </div>
+      ) : (
+        <div className="cartlayout">
+          <div className="panel">
+            {cart.map(p => (
+              <div className="cartrow" key={p.id}>
+                <img src={p.image_url} alt={p.name} />
+                <div className="grow">
+                  <b>{p.name}</b>
+                  {p.prescription_required && (
+                    <span style={{display:'inline-block',background:'#fee2e2',color:'#b91c1c',fontSize:'11px',fontWeight:600,padding:'2px 6px',borderRadius:'4px',marginLeft:'8px'}}>
+                      Rx Required
+                    </span>
+                  )}
+                  <small>{money(p.price)} each</small>
+                  <button className="textbtn" onClick={()=>setCart(cart.filter(x=>x.id!==p.id))}>Remove</button>
+                </div>
+                <div className="qty">
+                  <button onClick={()=>setCart(cart.map(x=>x.id===p.id?{...x,qty:Math.max(1,x.qty-1)}:x))}>−</button>
+                  {p.qty}
+                  <button onClick={()=>setCart(cart.map(x=>x.id===p.id?{...x,qty:Math.min(50,x.qty+1)}:x))}>+</button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="panel summary">
+            <h3>Order summary</h3>
+            <div className="sumline"><span>Subtotal</span><b>{money(total)}</b></div>
+            <div className="sumline"><span>Delivery</span><span>Free (Cash on Delivery)</span></div>
+
+            {!user && (
+              <div style={{background:'#fef3c7',border:'1px solid #fde68a',padding:'10px',borderRadius:'6px',fontSize:'13px',marginBottom:'12px',color:'#92400e'}}>
+                ℹ️ You are not signed in. <Link to="/login" style={{textDecoration:'underline',fontWeight:600}}>Sign in or create account</Link> to complete checkout.
+              </div>
+            )}
+
+            <label>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'4px'}}>
+                <span>Delivery address</span>
+                <button type="button" onClick={fillSampleAddress} style={{background:'none',border:'none',color:'#0284c7',fontSize:'12px',cursor:'pointer',textDecoration:'underline'}}>
+                  Fill sample address
+                </button>
+              </div>
+              <textarea 
+                value={address} 
+                onChange={e=>setAddress(e.target.value)} 
+                placeholder="Enter complete delivery address (street, house no., city)"
+                rows={3}
+              />
+            </label>
+
+            {needsRx && (
+              <div style={{background:'#eff6ff',border:'1px solid #bfdbfe',padding:'10px',borderRadius:'6px',fontSize:'13px',margin:'10px 0'}}>
+                <b style={{color:'#1e40af'}}>📋 Prescription Required</b>
+                <p style={{margin:'4px 0',color:'#1e3a8a'}}>One or more items in your cart require a valid prescription.</p>
+                <Link to="/prescription" style={{color:'#2563eb',fontWeight:600,textDecoration:'underline'}}>
+                  Upload prescription first →
+                </Link>
+                <label style={{marginTop:'8px',display:'block'}}>
+                  Prescription Reference ID:
+                  <input 
+                    type="number" 
+                    value={rx||''} 
+                    onChange={e=>setRx(Number(e.target.value)||null)}
+                    placeholder="e.g. 1"
+                    style={{marginTop:'4px'}}
+                  />
+                </label>
+              </div>
+            )}
+
+            <div className="sumline total"><span>Total</span><b>{money(total)}</b></div>
+
+            <button 
+              className="btn full" 
+              disabled={busy} 
+              onClick={place}
+            >
+              {busy ? 'Placing order…' : !user ? 'Sign in & Place Order' : 'Place Cash on Delivery Order'}
+            </button>
+
+            {msg && (
+              <p style={{marginTop:'12px',padding:'10px',borderRadius:'6px',background:msg.includes('✅')?'#ecfdf5':'#fef2f2',color:msg.includes('✅')?'#065f46':'#991b1b',border:msg.includes('✅')?'1px solid #a7f3d0':'1px solid #fecaca',fontSize:'14px',fontWeight:500}}>
+                {msg}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
 function Prescription({user}){const [file,setFile]=useState(null),[msg,setMsg]=useState('');const nav=useNavigate();const upload=async()=>{if(!user){nav('/login');return}if(!file)return;const data=new FormData();data.append('file',file);try{const r=await api.post('/prescriptions',data);setMsg(`Uploaded. Your prescription reference is #${r.data.id}. Status: ${r.data.status}`)}catch(e){setMsg(e.response?.data?.detail||'Upload failed')}};return <main className="wrap page narrow"><span className="eyebrow">PHARMACIST REVIEW</span><h1>Upload prescription</h1><div className="panel uploadbox"><UploadCloud size={42}/><h3>Share your prescription securely</h3><p>Accepted formats: PDF, JPG, PNG. Maximum 5 MB. A pharmacist must review it before prescription medicines can be dispensed.</p><input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e=>setFile(e.target.files[0])}/>{file&&<small>{file.name}</small>}<button className="btn" disabled={!file} onClick={upload}>Upload for review</button>{msg&&<p className="notice">{msg}</p>}</div></main>}
 function Orders({user}){const [rows,setRows]=useState([]),[err,setErr]=useState('');useEffect(()=>{if(user)api.get('/orders/mine').then(r=>setRows(r.data)).catch(e=>setErr(e.response?.data?.detail||'Unable to load orders'))},[user]);if(!user)return <main className="wrap page"><h1>Your orders</h1><p>Please <Link to="/login">sign in</Link> to view your orders.</p></main>;return <main className="wrap page"><span className="eyebrow">YOUR ACCOUNT</span><h1>Order history</h1>{err&&<p className="error">{err}</p>}{rows.map(o=><div className="panel ordercard" key={o.id}><div><b>Order #{o.id}</b><small>{new Date(o.created_at).toLocaleString()}</small></div><b>{money(o.total)}</b><span className="status">{o.status}</span></div>)}{!rows.length&&!err&&<p className="muted">No orders yet.</p>}</main>}
 
