@@ -1,0 +1,11 @@
+# Ignore Python backend & virtualenvs
+backend/
+.venv/
+*/.venv/
+__pycache__/
+*.py
+*.pyc
+
+# Ignore local databases and uploads
+*.db
+private_uploads/

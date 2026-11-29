@@ -28,3 +28,4 @@ frontend/.env
 
 # System
 .DS_Store
+.env*
