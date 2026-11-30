@@ -17,6 +17,9 @@ model User {
   createdAt    DateTime       @default(now())
   orders       Order[]
   prescriptions Prescription[]
+  wishlists    Wishlist[]
+  reviews      Review[]
+  addresses    Address[]
 
   @@map("users")
 }
@@ -32,6 +35,8 @@ model Product {
   imageUrl             String   @default("")
   active               Boolean  @default(true)
   createdAt            DateTime @default(now())
+  wishlists            Wishlist[]
+  reviews              Review[]
 
   @@map("products")
 }
@@ -43,10 +48,16 @@ model Order {
   itemsJson        String
   total            Float
   address          String
-  paymentMethod    String   @default("COD")
-  status           String   @default("Pending")
-  prescriptionPath String?
-  createdAt        DateTime @default(now())
+  paymentMethod      String   @default("COD")
+  paymentStatus      String   @default("pending")
+  razorpayOrderId    String?
+  razorpayPaymentId  String?
+  status             String   @default("Pending")
+  prescriptionPath   String?
+  cancellationReason String?
+  returnReason       String?
+  returnStatus       String?
+  createdAt          DateTime @default(now())
 
   @@map("orders")
 }
@@ -61,4 +72,45 @@ model Prescription {
   createdAt    DateTime @default(now())
 
   @@map("prescriptions")
+}
+
+model Wishlist {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  productId Int
+  product   Product  @relation(fields: [productId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
+  @@map("wishlists")
+}
+
+model Review {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  productId Int
+  product   Product  @relation(fields: [productId], references: [id])
+  rating    Int
+  comment   String   @default("")
+  createdAt DateTime @default(now())
+
+  @@map("reviews")
+}
+
+model Address {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  label     String   @default("Home")
+  fullName  String
+  phone     String
+  street    String
+  city      String   @default("Indore")
+  pincode   String
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("addresses")
 }

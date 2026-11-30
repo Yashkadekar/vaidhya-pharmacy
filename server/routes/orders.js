@@ -124,13 +124,102 @@ router.get('/mine', authenticateToken, async (req, res) => {
         items: parsedItems,
         address: o.address,
         payment_method: o.paymentMethod,
+        payment_status: o.paymentStatus || 'pending',
         prescription_id: o.prescriptionPath,
+        cancellation_reason: o.cancellationReason || '',
+        return_reason: o.returnReason || '',
+        return_status: o.returnStatus || '',
       };
     });
     return res.json(formatted);
   } catch (err) {
     console.error('Fetch user orders error:', err);
     return res.status(500).json({ detail: 'Failed to fetch order history' });
+  }
+});
+
+router.post('/:id/cancel', authenticateToken, async (req, res) => {
+  try {
+    const order = await db.orders.cancel(req.params.id, req.user.id, req.body?.reason || 'Cancelled by customer');
+    if (!order) {
+      return res.status(400).json({ detail: 'Order cannot be cancelled (only Pending or Confirmed orders can be cancelled)' });
+    }
+    await db.notifications.log({
+      userId: req.user.id,
+      phone: req.user.phone || '',
+      channel: 'whatsapp',
+      message: `Vaidhya Pharmacy: Your order #${order.id} has been cancelled.`,
+    });
+    return res.json({ ok: true, status: order.status, cancellation_reason: order.cancellationReason });
+  } catch (err) {
+    return res.status(500).json({ detail: 'Failed to cancel order' });
+  }
+});
+
+router.post('/:id/return', authenticateToken, async (req, res) => {
+  try {
+    const order = await db.orders.requestReturn(req.params.id, req.user.id, req.body?.reason || 'Return requested by customer');
+    if (!order) {
+      return res.status(400).json({ detail: 'Return can only be requested for Delivered orders' });
+    }
+    await db.notifications.log({
+      userId: req.user.id,
+      phone: req.user.phone || '',
+      channel: 'whatsapp',
+      message: `Vaidhya Pharmacy: Return request for order #${order.id} has been received.`,
+    });
+    return res.json({ ok: true, return_status: order.returnStatus, return_reason: order.returnReason });
+  } catch (err) {
+    return res.status(500).json({ detail: 'Failed to request return' });
+  }
+});
+
+router.post('/razorpay', authenticateToken, async (req, res) => {
+  try {
+    const amountInPaise = Math.round((Number(req.body?.amount) || 0) * 100);
+    if (amountInPaise <= 0) {
+      return res.status(400).json({ detail: 'Invalid payment amount' });
+    }
+    const keyId = process.env.RAZORPAY_KEY_ID || '';
+    const keySecret = process.env.RAZORPAY_KEY_SECRET || '';
+    if (keyId && keySecret) {
+      const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+      const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Basic ${auth}` },
+        body: JSON.stringify({ amount: amountInPaise, currency: 'INR', receipt: `rcpt_${Date.now()}` }),
+      });
+      const rzpData = await rzpRes.json();
+      if (!rzpRes.ok) {
+        return res.status(502).json({ detail: rzpData.error?.description || 'Razorpay order creation failed' });
+      }
+      return res.json({ id: rzpData.id, amount: rzpData.amount, currency: rzpData.currency, key: keyId, demo: false });
+    }
+    return res.json({
+      id: `order_demo_${Date.now()}`,
+      amount: amountInPaise,
+      currency: 'INR',
+      key: 'rzp_test_demo',
+      demo: true,
+    });
+  } catch (err) {
+    return res.status(500).json({ detail: 'Failed to initiate online payment' });
+  }
+});
+
+router.post('/verify-payment', authenticateToken, async (req, res) => {
+  try {
+    const { orderId, razorpayOrderId, razorpayPaymentId } = req.body;
+    if (orderId) {
+      await db.orders.updatePayment(orderId, {
+        paymentStatus: 'paid',
+        razorpayOrderId: razorpayOrderId || '',
+        razorpayPaymentId: razorpayPaymentId || `pay_demo_${Date.now()}`,
+      });
+    }
+    return res.json({ ok: true, payment_status: 'paid' });
+  } catch (err) {
+    return res.status(500).json({ detail: 'Failed to verify payment' });
   }
 });
 

@@ -6,6 +6,8 @@ import productRoutes from './routes/products.js';
 import orderRoutes from './routes/orders.js';
 import rxRoutes from './routes/prescriptions.js';
 import adminRoutes from './routes/admin.js';
+import wishlistRoutes from './routes/wishlist.js';
+import addressRoutes from './routes/addresses.js';
 import { db } from './db.js';
 
 dotenv.config();
@@ -46,6 +48,8 @@ apiRouter.use('/products', productRoutes);
 apiRouter.use('/orders', orderRoutes);
 apiRouter.use('/prescriptions', rxRoutes);
 apiRouter.use('/admin', adminRoutes);
+apiRouter.use('/wishlist', wishlistRoutes);
+apiRouter.use('/addresses', addressRoutes);
 
 // Dual mount: handles both with '/api' prefix and without '/api' prefix
 app.use('/api', apiRouter);

@@ -25,10 +25,18 @@ const memoryStore = {
   products: [],
   orders: [],
   prescriptions: [],
+  wishlists: [],
+  reviews: [],
+  addresses: [],
+  notifications: [],
   nextUserId: 1,
   nextProductId: 1,
   nextOrderId: 1,
   nextRxId: 1,
+  nextWishlistId: 1,
+  nextReviewId: 1,
+  nextAddressId: 1,
+  nextNotificationId: 1,
   offer: {
     text: '🎉 Special Offer: Use code VAIDHYA10 for 10% OFF • Delivery across Indore & India',
     code: 'VAIDHYA10',
@@ -171,6 +179,25 @@ export const db = {
           joined: u.createdAt.toISOString(),
           orders: memoryStore.orders.filter(o => o.userId === u.id).length,
         }));
+    },
+    async updateProfile(id, { name, phone }) {
+      const numId = Number(id);
+      if (prisma) {
+        try {
+          return await prisma.user.update({
+            where: { id: numId },
+            data: {
+              ...(name !== undefined ? { name: String(name).trim() } : {}),
+              ...(phone !== undefined ? { phone: String(phone).trim() } : {}),
+            },
+          });
+        } catch {}
+      }
+      const user = memoryStore.users.find(u => u.id === numId);
+      if (!user) return null;
+      if (name !== undefined) user.name = String(name).trim();
+      if (phone !== undefined) user.phone = String(phone).trim();
+      return user;
     },
   },
 
@@ -397,6 +424,78 @@ export const db = {
       if (order) order.status = status;
       return order;
     },
+
+    async cancel(id, userId, reason = '') {
+      const numId = Number(id);
+      if (prisma) {
+        try {
+          const existing = await prisma.order.findFirst({ where: { id: numId, userId: Number(userId) } });
+          if (!existing || !['Pending', 'Confirmed'].includes(existing.status)) return null;
+          return await prisma.order.update({
+            where: { id: numId },
+            data: { status: 'Cancelled', cancellationReason: String(reason || '') },
+          });
+        } catch {}
+      }
+      const order = memoryStore.orders.find(o => o.id === numId && o.userId === Number(userId));
+      if (!order || !['Pending', 'Confirmed'].includes(order.status)) return null;
+      order.status = 'Cancelled';
+      order.cancellationReason = String(reason || '');
+      return order;
+    },
+
+    async requestReturn(id, userId, reason = '') {
+      const numId = Number(id);
+      if (prisma) {
+        try {
+          const existing = await prisma.order.findFirst({ where: { id: numId, userId: Number(userId) } });
+          if (!existing || existing.status !== 'Delivered') return null;
+          return await prisma.order.update({
+            where: { id: numId },
+            data: { returnReason: String(reason || ''), returnStatus: 'Requested' },
+          });
+        } catch {}
+      }
+      const order = memoryStore.orders.find(o => o.id === numId && o.userId === Number(userId));
+      if (!order || order.status !== 'Delivered') return null;
+      order.returnReason = String(reason || '');
+      order.returnStatus = 'Requested';
+      return order;
+    },
+
+    async updateReturnStatus(id, returnStatus) {
+      const numId = Number(id);
+      if (prisma) {
+        try {
+          return await prisma.order.update({
+            where: { id: numId },
+            data: { returnStatus },
+          });
+        } catch {}
+      }
+      const order = memoryStore.orders.find(o => o.id === numId);
+      if (order) order.returnStatus = returnStatus;
+      return order;
+    },
+
+    async updatePayment(id, { paymentStatus, razorpayOrderId, razorpayPaymentId }) {
+      const numId = Number(id);
+      if (prisma) {
+        try {
+          return await prisma.order.update({
+            where: { id: numId },
+            data: { paymentStatus, razorpayOrderId, razorpayPaymentId },
+          });
+        } catch {}
+      }
+      const order = memoryStore.orders.find(o => o.id === numId);
+      if (order) {
+        if (paymentStatus) order.paymentStatus = paymentStatus;
+        if (razorpayOrderId) order.razorpayOrderId = razorpayOrderId;
+        if (razorpayPaymentId) order.razorpayPaymentId = razorpayPaymentId;
+      }
+      return order;
+    },
   },
 
   prescriptions: {
@@ -553,6 +652,161 @@ export const db = {
       orders_by_status: byStatus,
       low_stock_products: lowStockProducts,
     };
+  },
+
+  wishlist: {
+    async listByUser(userId) {
+      if (prisma) {
+        const rows = await prisma.wishlist.findMany({
+          where: { userId: Number(userId) },
+          include: { product: true },
+          orderBy: { createdAt: 'desc' },
+        });
+        return rows.map(r => formatProduct(r.product));
+      }
+      return memoryStore.wishlists
+        .filter(w => w.userId === Number(userId))
+        .map(w => memoryStore.products.find(p => p.id === w.productId))
+        .filter(Boolean)
+        .map(formatProduct);
+    },
+    async add(userId, productId) {
+      if (prisma) {
+        await prisma.wishlist.upsert({
+          where: { userId_productId: { userId: Number(userId), productId: Number(productId) } },
+          update: {},
+          create: { userId: Number(userId), productId: Number(productId) },
+        });
+        return true;
+      }
+      const exists = memoryStore.wishlists.find(w => w.userId === Number(userId) && w.productId === Number(productId));
+      if (!exists) {
+        memoryStore.wishlists.push({ id: memoryStore.nextWishlistId++, userId: Number(userId), productId: Number(productId), createdAt: new Date() });
+      }
+      return true;
+    },
+    async remove(userId, productId) {
+      if (prisma) {
+        await prisma.wishlist.deleteMany({ where: { userId: Number(userId), productId: Number(productId) } });
+        return true;
+      }
+      memoryStore.wishlists = memoryStore.wishlists.filter(w => !(w.userId === Number(userId) && w.productId === Number(productId)));
+      return true;
+    },
+  },
+
+  reviews: {
+    async listByProduct(productId) {
+      if (prisma) {
+        const rows = await prisma.review.findMany({
+          where: { productId: Number(productId) },
+          include: { user: { select: { id: true, name: true } } },
+          orderBy: { createdAt: 'desc' },
+        });
+        return rows.map(r => ({
+          id: r.id,
+          product_id: r.productId,
+          user_id: r.userId,
+          user_name: r.user?.name || 'Customer',
+          rating: r.rating,
+          comment: r.comment,
+          created_at: r.createdAt,
+        }));
+      }
+      return memoryStore.reviews
+        .filter(r => r.productId === Number(productId))
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+        .map(r => {
+          const u = memoryStore.users.find(x => x.id === r.userId);
+          return {
+            id: r.id,
+            product_id: r.productId,
+            user_id: r.userId,
+            user_name: u?.name || 'Customer',
+            rating: r.rating,
+            comment: r.comment,
+            created_at: r.createdAt,
+          };
+        });
+    },
+    async add({ userId, productId, rating, comment }) {
+      const cleanRating = Math.max(1, Math.min(5, Number(rating) || 5));
+      if (prisma) {
+        const r = await prisma.review.create({
+          data: { userId: Number(userId), productId: Number(productId), rating: cleanRating, comment: String(comment || '') },
+          include: { user: { select: { id: true, name: true } } },
+        });
+        return { id: r.id, product_id: r.productId, user_id: r.userId, user_name: r.user?.name || 'Customer', rating: r.rating, comment: r.comment, created_at: r.createdAt };
+      }
+      const r = { id: memoryStore.nextReviewId++, userId: Number(userId), productId: Number(productId), rating: cleanRating, comment: String(comment || ''), createdAt: new Date() };
+      memoryStore.reviews.push(r);
+      const u = memoryStore.users.find(x => x.id === Number(userId));
+      return { id: r.id, product_id: r.productId, user_id: r.userId, user_name: u?.name || 'Customer', rating: r.rating, comment: r.comment, created_at: r.createdAt };
+    },
+  },
+
+  addresses: {
+    async listByUser(userId) {
+      if (prisma) {
+        return prisma.address.findMany({ where: { userId: Number(userId) }, orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }] });
+      }
+      return memoryStore.addresses.filter(a => a.userId === Number(userId));
+    },
+    async create({ userId, label, fullName, phone, street, city, pincode, isDefault }) {
+      if (prisma) {
+        if (isDefault) {
+          await prisma.address.updateMany({ where: { userId: Number(userId) }, data: { isDefault: false } });
+        }
+        return prisma.address.create({
+          data: { userId: Number(userId), label: label || 'Home', fullName, phone, street, city: city || 'Indore', pincode, isDefault: Boolean(isDefault) },
+        });
+      }
+      if (isDefault) {
+        memoryStore.addresses.filter(a => a.userId === Number(userId)).forEach(a => { a.isDefault = false; });
+      }
+      const addr = {
+        id: memoryStore.nextAddressId++,
+        userId: Number(userId),
+        label: label || 'Home',
+        fullName,
+        phone,
+        street,
+        city: city || 'Indore',
+        pincode,
+        isDefault: Boolean(isDefault),
+        createdAt: new Date(),
+      };
+      memoryStore.addresses.push(addr);
+      return addr;
+    },
+    async remove(id, userId) {
+      if (prisma) {
+        await prisma.address.deleteMany({ where: { id: Number(id), userId: Number(userId) } });
+        return true;
+      }
+      memoryStore.addresses = memoryStore.addresses.filter(a => !(a.id === Number(id) && a.userId === Number(userId)));
+      return true;
+    },
+  },
+
+  notifications: {
+    async log({ userId, phone, channel, message }) {
+      const entry = {
+        id: memoryStore.nextNotificationId++,
+        userId: Number(userId),
+        phone: phone || '',
+        channel: channel || 'whatsapp',
+        message,
+        sentAt: new Date(),
+      };
+      memoryStore.notifications.unshift(entry);
+      if (memoryStore.notifications.length > 100) memoryStore.notifications.pop();
+      console.log(`[Notification:${entry.channel}] -> ${entry.phone || 'user#' + entry.userId}: ${entry.message}`);
+      return entry;
+    },
+    async listAll() {
+      return memoryStore.notifications;
+    },
   },
 
   offer: {

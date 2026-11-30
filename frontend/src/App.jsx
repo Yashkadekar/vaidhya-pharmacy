@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react';
-import {Routes,Route,Link,useNavigate,Navigate} from 'react-router-dom';
-import {Activity,ArrowRight,Search,ShoppingCart,User,Package,ShieldCheck,Truck,Heart,UploadCloud,LayoutDashboard,ClipboardList,Boxes,Users,LogOut,Plus,Menu,X,Phone,MapPin,CheckCircle2,MessageCircle} from 'lucide-react';
+import {Routes,Route,Link,useNavigate,Navigate,useParams} from 'react-router-dom';
+import {Activity,ArrowRight,Search,ShoppingCart,User,Package,ShieldCheck,Truck,Heart,UploadCloud,LayoutDashboard,ClipboardList,Boxes,Users,LogOut,Plus,Menu,X,Phone,MapPin,CheckCircle2,MessageCircle,Star,Trash2,CreditCard,RotateCcw} from 'lucide-react';
 import api from './api';
 
 const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
@@ -9,6 +9,7 @@ const demo=[{id:1,name:'Vitamin C 500mg',category:'Vitamins',description:'Daily 
 function App(){
  const [user,setUser]=useState(()=>{try{return JSON.parse(localStorage.getItem('vaidhya_user'))}catch{return null}});
  const [cart,setCart]=useState([]);
+ const [wishlist,setWishlist]=useState([]);
  const [products,setProducts]=useState(demo);
  const [query,setQuery]=useState('');
  const [notice,setNotice]=useState('');
@@ -32,7 +33,17 @@ function App(){
      });
    }
  },[]);
- const logout=()=>{localStorage.removeItem('vaidhya_token');localStorage.removeItem('vaidhya_user');setUser(null);nav('/')};
+ const logout=()=>{localStorage.removeItem('vaidhya_token');localStorage.removeItem('vaidhya_user');setUser(null);setWishlist([]);nav('/')};
+ const toggleWishlist=async(p)=>{
+  if(!user){setNotice('Please login to save items to wishlist');setTimeout(()=>setNotice(''),2500);nav('/login');return;}
+  const exists=wishlist.some(w=>w.id===p.id);
+  try{
+   const r=exists?await api.delete(`/wishlist/${p.id}`):await api.post(`/wishlist/${p.id}`);
+   setWishlist(r.data||[]);
+   setNotice(exists?`Removed ${p.name} from wishlist`:`Saved ${p.name} to wishlist`);
+   setTimeout(()=>setNotice(''),2200);
+  }catch{}
+ };
  const login=async(email,password)=>{const {data}=await api.post('/auth/login',{email,password});localStorage.setItem('vaidhya_token',data.access_token);localStorage.setItem('vaidhya_user',JSON.stringify(data.user));setUser(data.user);return data.user};
  const register=async(form)=>{const {data}=await api.post('/auth/register',form);localStorage.setItem('vaidhya_token',data.access_token);localStorage.setItem('vaidhya_user',JSON.stringify(data.user));setUser(data.user);return data.user};
  const googleLogin=async(payload)=>{const {data}=await api.post('/auth/google',payload);localStorage.setItem('vaidhya_token',data.access_token);localStorage.setItem('vaidhya_user',JSON.stringify(data.user));setUser(data.user);return data.user};
@@ -50,6 +61,9 @@ function App(){
  <Route path="/cart" element={<Cart cart={cart} setCart={setCart} user={user} refresh={refresh} offer={offer}/>}/>
  <Route path="/prescription" element={<Prescription user={user}/>}/>
  <Route path="/orders" element={<Orders user={user}/>}/>
+ <Route path="/product/:id" element={<ProductDetails products={products} add={add} wishlist={wishlist} toggleWishlist={toggleWishlist} user={user}/>}/>
+ <Route path="/wishlist" element={<WishlistPage wishlist={wishlist} add={add} toggleWishlist={toggleWishlist} user={user}/>}/>
+ <Route path="/profile" element={<ProfilePage user={user} setUser={setUser}/>}/>
  <Route path="/admin" element={user?.role==='admin'?<Admin products={products} refresh={refresh} logout={logout} offer={offer} setOffer={setOffer} categories={categories} setCategories={setCategories}/>:<AdminLogin onLogin={login} user={user} logout={logout}/>}/>
  <Route path="*" element={<Navigate to="/"/>}/>
  </Routes>
@@ -296,7 +310,23 @@ function Cart({cart,setCart,user,refresh,offer}){
   );
 }
 function Prescription({user}){const [file,setFile]=useState(null),[msg,setMsg]=useState('');const nav=useNavigate();const upload=async()=>{if(!user){nav('/login');return}if(!file)return;const data=new FormData();data.append('file',file);try{const r=await api.post('/prescriptions',data);setMsg(`Uploaded. Your prescription reference is #${r.data.id}. Status: ${r.data.status}`)}catch(e){setMsg(e.response?.data?.detail||'Upload failed')}};return <main className="wrap page narrow"><span className="eyebrow">PHARMACIST REVIEW</span><h1>Upload prescription</h1><div className="panel uploadbox"><UploadCloud size={42}/><h3>Share your prescription securely</h3><p>Accepted formats: PDF, JPG, PNG. Maximum 5 MB. A pharmacist must review it before prescription medicines can be dispensed.</p><input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e=>setFile(e.target.files[0])}/>{file&&<small>{file.name}</small>}<button className="btn" disabled={!file} onClick={upload}>Upload for review</button>{msg&&<p className="notice">{msg}</p>}</div></main>}
-function Orders({user}){const [rows,setRows]=useState([]),[err,setErr]=useState('');useEffect(()=>{if(user)api.get('/orders/mine').then(r=>setRows(r.data)).catch(e=>setErr(e.response?.data?.detail||'Unable to load orders'))},[user]);if(!user)return <main className="wrap page"><h1>Your orders</h1><p>Please <Link to="/login">sign in</Link> to view your orders.</p></main>;return <main className="wrap page"><span className="eyebrow">YOUR ACCOUNT</span><h1>Order history</h1>{err&&<p className="error">{err}</p>}{rows.map(o=><div className="panel ordercard" key={o.id}><div><b>Order #{o.id}</b><small>{new Date(o.created_at).toLocaleString()}</small></div><b>{money(o.total)}</b><span className="status">{o.status}</span></div>)}{!rows.length&&!err&&<p className="muted">No orders yet.</p>}</main>}
+function Orders({user}){
+ const [rows,setRows]=useState([]),[err,setErr]=useState(''),[msg,setMsg]=useState('');
+ const loadOrders=()=>{if(user)api.get('/orders/mine').then(r=>setRows(r.data)).catch(e=>setErr(e.response?.data?.detail||'Unable to load orders'))};
+ useEffect(loadOrders,[user]);
+ const cancelOrder=async(id)=>{
+  const reason=window.prompt('Reason for cancellation (optional):','Changed my mind');
+  if(reason===null)return;
+  try{await api.post(`/orders/${id}/cancel`,{reason});setMsg(`Order #${id} cancelled`);loadOrders();}catch(e){setErr(e.response?.data?.detail||'Could not cancel order');}
+ };
+ const requestReturn=async(id)=>{
+  const reason=window.prompt('Reason for return:');
+  if(!reason)return;
+  try{await api.post(`/orders/${id}/return`,{reason});setMsg(`Return requested for Order #${id}`);loadOrders();}catch(e){setErr(e.response?.data?.detail||'Could not request return');}
+ };
+ if(!user)return <main className="wrap page"><h1>Your orders</h1><p>Please <Link to="/login">sign in</Link> to view your orders.</p></main>;
+ return <main className="wrap page"><span className="eyebrow">YOUR ACCOUNT</span><h1>Order history</h1>{err&&<p className="error">{err}</p>}{msg&&<p className="notice">{msg}</p>}{rows.map(o=><div className="panel ordercard" key={o.id} style={{flexWrap:'wrap',gap:'10px'}}><div><b>Order #{o.id}</b><small style={{display:'block'}}>{new Date(o.created_at).toLocaleString()}</small><small className="muted">{o.payment_method} ({o.payment_status||'pending'})</small></div><b>{money(o.total)}</b><div style={{display:'flex',alignItems:'center',gap:'8px',flexWrap:'wrap'}}><span className="status">{o.status}</span>{o.return_status&&<span className="status">Return: {o.return_status}</span>}{['Pending','Confirmed'].includes(o.status)&&<button type="button" className="textbtn dangertext" onClick={()=>cancelOrder(o.id)}>Cancel</button>}{o.status==='Delivered'&&!o.return_status&&<button type="button" className="textbtn" onClick={()=>requestReturn(o.id)}><RotateCcw size={14}/> Return</button>}</div></div>)}{!rows.length&&!err&&<p className="muted">No orders yet.</p>}</main>;
+}
 
 function AdminLogin({onLogin,user,logout}){
   const [email,setEmail]=useState('admin@vaidhya.com');
@@ -382,4 +412,134 @@ function Admin({products,refresh,offer,setOffer,categories,setCategories}){
  {tab==='Reports'&&reports&&<><div className="metricgrid"><div className="metric"><small>Total orders</small><b>{reports.total_orders}</b></div><div className="metric"><small>Gross order value</small><b>{money(reports.gross_order_value)}</b></div><div className="metric"><small>Low-stock products</small><b>{reports.low_stock_products.length}</b></div></div><section className="panel adminsection"><h2>Orders by status</h2>{Object.entries(reports.orders_by_status).map(([name,count])=><div className="reportline" key={name}><span>{name}</span><div><i style={{width:`${Math.max(3,count/Math.max(1,reports.total_orders)*100)}%`}}/></div><b>{count}</b></div>)}<button className="btn" onClick={()=>{const rows=[['Order ID','Customer','Email','Total','Status','Date'],...orders.map(o=>[o.id,o.customer,o.email,o.total,o.status,o.created_at])];const csv=rows.map(r=>r.map(v=>`"${String(v??'').replaceAll('"','""')}"`).join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='vaidhya-orders-report.csv';a.click();URL.revokeObjectURL(a.href)}}>Export orders CSV</button></section></>}
  </section></main>
 }
+function ProductDetails({products,add,wishlist,toggleWishlist,user}){
+ const {id}=useParams();
+ const [product,setProduct]=useState(()=>products.find(p=>String(p.id)===String(id))||null);
+ const [reviews,setReviews]=useState([]);
+ const [rating,setRating]=useState(5);
+ const [comment,setComment]=useState('');
+ const [msg,setMsg]=useState('');
+ useEffect(()=>{
+  api.get(`/products/${id}`).then(r=>setProduct(r.data)).catch(()=>{});
+  api.get(`/products/${id}/reviews`).then(r=>setReviews(r.data||[])).catch(()=>{});
+ },[id]);
+ if(!product)return <main className="wrap narrow"><div className="panel"><h2>Product not found</h2><Link to="/" className="btn">Back to shop</Link></div></main>;
+ const wished=wishlist.some(w=>w.id===product.id);
+ const avgRating=reviews.length?(reviews.reduce((s,r)=>s+r.rating,0)/reviews.length).toFixed(1):null;
+ const submitReview=async(e)=>{
+  e.preventDefault();
+  try{
+   const r=await api.post(`/products/${id}/reviews`,{rating,comment});
+   setReviews(old=>[r.data,...old]);
+   setComment('');
+   setMsg('Review submitted!');
+  }catch{setMsg('Please login to submit a review');}
+ };
+ return <main className="wrap narrow" style={{paddingTop:'28px',paddingBottom:'40px'}}>
+  <Link to="/" className="textbtn" style={{display:'inline-block',marginBottom:'16px'}}>← Back to products</Link>
+  <div className="panel" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(260px,1fr))',gap:'24px',alignItems:'start'}}>
+   <img src={product.image_url||'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=500'} alt={product.name} style={{width:'100%',borderRadius:'12px',objectFit:'cover',maxHeight:'340px'}}/>
+   <div>
+    <small className="eyebrow">{product.category}</small>
+    <h1 style={{margin:'6px 0'}}>{product.name}</h1>
+    {avgRating&&<div style={{display:'flex',alignItems:'center',gap:'6px',marginBottom:'8px',color:'#f59e0b'}}><Star size={16} fill="#f59e0b"/> <b>{avgRating}</b> <span className="muted">({reviews.length} reviews)</span></div>}
+    <p style={{fontSize:'1.5rem',fontWeight:'700',color:'#102b46',margin:'10px 0'}}>{money(product.price)}</p>
+    <p className="muted" style={{lineHeight:1.6}}>{product.description}</p>
+    {product.prescription_required&&<p className="notice" style={{marginTop:'10px'}}>⚕️ Prescription required — pharmacist verification needed at checkout.</p>}
+    <div style={{display:'flex',gap:'12px',marginTop:'18px',flexWrap:'wrap'}}>
+     <button className="btn" onClick={()=>add(product)} disabled={product.stock<1}>{product.stock<1?'Out of stock':'Add to cart'}</button>
+     <button type="button" className="btn ghost" onClick={()=>toggleWishlist(product)}><Heart size={16} fill={wished?'#ef4444':'none'} color={wished?'#ef4444':'currentColor'}/> {wished?'Saved':'Wishlist'}</button>
+    </div>
+   </div>
+  </div>
+  <div className="panel" style={{marginTop:'24px'}}>
+   <h2>Customer Reviews ({reviews.length})</h2>
+   {user?<form onSubmit={submitReview} style={{display:'grid',gap:'10px',marginBottom:'20px'}}>
+    <label>Rating: <select value={rating} onChange={e=>setRating(Number(e.target.value))}>{[5,4,3,2,1].map(n=><option key={n} value={n}>{n} Star{n>1?'s':''}</option>)}</select></label>
+    <textarea placeholder="Write your review..." value={comment} onChange={e=>setComment(e.target.value)} required rows={3} style={{padding:'10px',borderRadius:'8px',border:'1px solid #cbd5e1'}}/>
+    {msg&&<p className="notice">{msg}</p>}
+    <button className="btn" type="submit" style={{width:'fit-content'}}>Submit Review</button>
+   </form>:<p className="muted">Please <Link to="/login">login</Link> to write a review.</p>}
+   {reviews.length===0?<p className="muted">No reviews yet. Be the first to review!</p>:reviews.map(r=><div key={r.id} style={{borderTop:'1px solid #e2e8f0',padding:'12px 0'}}>
+    <div style={{display:'flex',justifyContent:'space-between'}}><b>{r.user_name}</b><span style={{color:'#f59e0b'}}>{'★'.repeat(r.rating)}{'☆'.repeat(5-r.rating)}</span></div>
+    <p style={{margin:'6px 0 0'}}>{r.comment}</p>
+   </div>)}
+  </div>
+ </main>;
+}
+
+function WishlistPage({wishlist,add,toggleWishlist,user}){
+ if(!user)return <main className="wrap narrow"><div className="panel"><h2>My Wishlist</h2><p className="muted">Please <Link to="/login">login</Link> to view your saved items.</p></div></main>;
+ return <main className="wrap" style={{paddingTop:'28px',paddingBottom:'40px'}}>
+  <div className="sectionhead"><div><span className="eyebrow">SAVED FOR LATER</span><h2>My Wishlist ({wishlist.length})</h2></div></div>
+  {wishlist.length===0?<div className="panel"><p className="muted">Your wishlist is empty. Tap the heart icon on any product to save it here.</p><Link to="/" className="btn">Browse medicines</Link></div>:
+  <div className="productgrid">{wishlist.map(p=><article className="product" key={p.id}><div className="productimg"><Link to={`/product/${p.id}`}><img src={p.image_url||'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=500'}/></Link></div><div className="productbody"><small>{p.category}</small><h3>{p.name}</h3><div className="productfoot"><b>{money(p.price)}</b><div style={{display:'flex',gap:'8px'}}><button className="add" onClick={()=>add(p)}>Add <Plus size={15}/></button><button type="button" className="textbtn dangertext" onClick={()=>toggleWishlist(p)}><Trash2 size={15}/></button></div></div></div></article>)}</div>}
+ </main>;
+}
+
+function ProfilePage({user,setUser}){
+ const [name,setName]=useState(user?.name||'');
+ const [phone,setPhone]=useState(user?.phone||'');
+ const [addresses,setAddresses]=useState([]);
+ const [addrForm,setAddrForm]=useState({label:'Home',fullName:user?.name||'',phone:user?.phone||'',street:'',city:'Indore',pincode:''});
+ const [msg,setMsg]=useState('');
+ useEffect(()=>{
+  if(user){
+   api.get('/addresses').then(r=>setAddresses(r.data||[])).catch(()=>{});
+  }
+ },[user]);
+ if(!user)return <Navigate to="/login"/>;
+ const saveProfile=async(e)=>{
+  e.preventDefault();
+  try{
+   const r=await api.put('/auth/profile',{name,phone});
+   setUser(r.data);
+   localStorage.setItem('vaidhya_user',JSON.stringify(r.data));
+   setMsg('Profile updated!');
+  }catch{setMsg('Could not update profile');}
+ };
+ const addAddress=async(e)=>{
+  e.preventDefault();
+  try{
+   const r=await api.post('/addresses',addrForm);
+   setAddresses(old=>[r.data,...old]);
+   setAddrForm({label:'Home',fullName:user?.name||'',phone:user?.phone||'',street:'',city:'Indore',pincode:''});
+   setMsg('Address saved!');
+  }catch{setMsg('Could not save address');}
+ };
+ const removeAddress=async(id)=>{
+  await api.delete(`/addresses/${id}`);
+  setAddresses(old=>old.filter(a=>a.id!==id));
+ };
+ return <main className="wrap narrow" style={{paddingTop:'28px',paddingBottom:'40px'}}>
+  <h1>My Profile</h1>
+  {msg&&<p className="notice">{msg}</p>}
+  <section className="panel" style={{marginBottom:'24px'}}>
+   <h2>Account Details</h2>
+   <form className="productform" onSubmit={saveProfile}>
+    <label>Full Name<input value={name} onChange={e=>setName(e.target.value)} required/></label>
+    <label>Phone<input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="10-digit mobile"/></label>
+    <label className="wide">Email<input value={user.email} disabled/></label>
+    <button className="btn" type="submit">Save Profile</button>
+   </form>
+  </section>
+  <section className="panel">
+   <h2>Saved Delivery Addresses</h2>
+   <form className="productform" onSubmit={addAddress} style={{marginBottom:'20px'}}>
+    <label>Label<input value={addrForm.label} onChange={e=>setAddrForm({...addrForm,label:e.target.value})} placeholder="Home / Office"/></label>
+    <label>Full Name<input value={addrForm.fullName} onChange={e=>setAddrForm({...addrForm,fullName:e.target.value})} required/></label>
+    <label>Phone<input value={addrForm.phone} onChange={e=>setAddrForm({...addrForm,phone:e.target.value})} required/></label>
+    <label>Pincode<input value={addrForm.pincode} onChange={e=>setAddrForm({...addrForm,pincode:e.target.value})} required/></label>
+    <label className="wide">Street Address<input value={addrForm.street} onChange={e=>setAddrForm({...addrForm,street:e.target.value})} required placeholder="House no, sector, landmark"/></label>
+    <label>City<input value={addrForm.city} onChange={e=>setAddrForm({...addrForm,city:e.target.value})} required/></label>
+    <button className="btn" type="submit" style={{alignSelf:'end'}}>+ Save Address</button>
+   </form>
+   {addresses.length===0?<p className="muted">No saved addresses yet.</p>:addresses.map(a=><div key={a.id} style={{display:'flex',justifyContent:'space-between',alignItems:'center',borderTop:'1px solid #e2e8f0',padding:'12px 0'}}>
+    <div><b>{a.label} — {a.fullName}</b> ({a.phone})<br/><span className="muted">{a.street}, {a.city} - {a.pincode}</span></div>
+    <button type="button" className="textbtn dangertext" onClick={()=>removeAddress(a.id)}><Trash2 size={16}/></button>
+   </div>)}
+  </section>
+ </main>;
+}
+
 export default App;

@@ -139,4 +139,21 @@ router.post('/google', async (req, res) => {
   }
 });
 
+router.put('/profile', authenticateToken, async (req, res) => {
+  try {
+    const { name, phone } = req.body || {};
+    const updated = await db.users.updateProfile(req.user.id, { name, phone });
+    if (!updated) return res.status(404).json({ detail: 'User not found' });
+    return res.json({
+      id: updated.id,
+      name: updated.name,
+      email: updated.email,
+      phone: updated.phone || '',
+      role: updated.role,
+    });
+  } catch (err) {
+    return res.status(500).json({ detail: 'Failed to update profile' });
+  }
+});
+
 export default router;
