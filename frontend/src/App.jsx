@@ -340,19 +340,6 @@ function AdminLogin({onLogin,user,logout}){
       </label>
       {err&&<div className="error">{err}</div>}
       <button className="btn full" disabled={busy} style={{marginTop:'10px'}}>{busy?'Authenticating…':'Sign in to Admin Dashboard'}</button>
-      <div style={{marginTop:'16px',padding:'12px',background:'#eef8f4',border:'1px solid #cce8dd',borderRadius:'8px',fontSize:'12px',color:'#134e3f'}}>
-        <b style={{display:'block',marginBottom:'6px'}}>Ready-to-use Admin Accounts:</b>
-        <div style={{display:'grid',gap:'6px'}}>
-          <button type="button" onClick={()=>quickFill('admin@vaidhya.com','Admin@123456')} style={{textAlign:'left',background:'#fff',border:'1px solid #087b5c',padding:'6px 10px',borderRadius:'6px',fontSize:'11px',cursor:'pointer',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
-            <span><b>admin@vaidhya.com</b> (Admin@123456)</span>
-            <span style={{color:'#087b5c',fontWeight:'bold'}}>Use →</span>
-          </button>
-          <button type="button" onClick={()=>quickFill('admin@vaidhya-pharmacy.com','Vaidhya@Admin2024!')} style={{textAlign:'left',background:'#fff',border:'1px solid #087b5c',padding:'6px 10px',borderRadius:'6px',fontSize:'11px',cursor:'pointer',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
-            <span><b>admin@vaidhya-pharmacy.com</b></span>
-            <span style={{color:'#087b5c',fontWeight:'bold'}}>Use →</span>
-          </button>
-        </div>
-      </div>
       <Link to="/" style={{textAlign:'center',marginTop:'14px',fontSize:'13px',color:'#617383',display:'block'}}>← Return to Customer Storefront</Link>
     </form>
   </div>;
