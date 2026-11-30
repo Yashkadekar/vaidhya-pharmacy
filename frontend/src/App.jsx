@@ -88,7 +88,7 @@ function ChatbotAndWhatsApp(){
       <div className="chat-body">{msgs.map((m,i)=><div key={i} className={'chat-msg '+m.from}>{m.text}</div>)}</div>
       <form className="chat-foot" onSubmit={send}><input value={input} onChange={e=>setInput(e.target.value)} placeholder="Ask a question..."/><button type="submit">Send</button></form>
     </div>}
-    <a className="wa-fab" href="https://wa.me/919981922469" target="_blank" rel="noreferrer" title="Chat on WhatsApp"><MessageCircle size={24}/></a>
+    <a className="wa-fab" href="https://wa.me/919981922469" target="_blank" rel="noreferrer" title="Chat on WhatsApp"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.375c1.469.797 3.109 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm5.813 14.125c-.25.703-1.438 1.344-2 1.422-.531.078-1.203.109-1.938-.125-.453-.141-1.031-.328-1.766-.656-3.094-1.344-5.109-4.469-5.266-4.672-.156-.203-1.266-1.688-1.266-3.219s.797-2.281 1.078-2.594c.281-.313.625-.391.828-.391.203 0 .406.016.594.016.188 0 .438-.078.688.516.25.609.859 2.094.938 2.25.078.156.125.344.031.547-.094.203-.141.328-.297.5-.156.172-.313.391-.453.516-.156.141-.313.297-.141.594.172.297.766 1.266 1.656 2.063 1.141 1.016 2.094 1.328 2.391 1.484.297.156.469.125.641-.078.172-.203.734-.859.938-1.156.203-.297.391-.25.656-.156.266.094 1.688.797 1.984.938.297.141.484.219.563.344.078.125.078.734-.172 1.438z"/></svg></a>
     <button className="chat-fab" onClick={()=>setOpen(!open)}><MessageCircle size={18}/> {open?'Close Chat':'Help Chat'}</button>
   </div>;
 }
