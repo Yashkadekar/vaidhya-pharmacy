@@ -99,9 +99,32 @@ function Cart({cart,setCart,user,refresh}){
   const [msg,setMsg]=useState('');
   const [busy,setBusy]=useState(false);
   const [rx,setRx]=useState(null);
+  const [coupon,setCoupon]=useState('');
+  const [appliedCoupon,setAppliedCoupon]=useState('');
+  const [couponMsg,setCouponMsg]=useState('');
   const nav=useNavigate();
   const total=cart.reduce((s,p)=>s+p.price*p.qty,0);
+  const discount=appliedCoupon==='VAIDHYA10'?total*0.1:(appliedCoupon==='HEALTH50'&&total>=200?50:0);
+  const finalTotal=Math.max(0,Math.round((total-discount)*100)/100);
   const needsRx=cart.some(p=>p.prescription_required);
+
+  const applyCoupon=()=>{
+    const code=coupon.trim().toUpperCase();
+    if(code==='VAIDHYA10'){
+      setAppliedCoupon('VAIDHYA10');
+      setCouponMsg('✅ VAIDHYA10 applied (10% OFF)');
+    }else if(code==='HEALTH50'){
+      if(total<200){
+        setCouponMsg('HEALTH50 requires a minimum order of ₹200.');
+        return;
+      }
+      setAppliedCoupon('HEALTH50');
+      setCouponMsg('✅ HEALTH50 applied (₹50 OFF)');
+    }else{
+      setAppliedCoupon('');
+      setCouponMsg('❌ Invalid coupon code. Try VAIDHYA10 or HEALTH50.');
+    }
+  };
 
   const place=async()=>{
     if(!user){
@@ -124,7 +147,8 @@ function Cart({cart,setCart,user,refresh}){
         items:cart.map(p=>({product_id:p.id,quantity:p.qty})),
         address:address.trim(),
         payment_method:'COD',
-        prescription_id:rx
+        prescription_id:rx,
+        coupon_code:appliedCoupon||undefined
       });
       setMsg(`✅ Order #${r.data.id} placed successfully! Status: ${r.data.status}`);
       setCart([]);
@@ -219,7 +243,22 @@ function Cart({cart,setCart,user,refresh}){
               </div>
             )}
 
-            <div className="sumline total"><span>Total</span><b>{money(total)}</b></div>
+            <label style={{marginTop:'10px'}}>
+              <span>Promo / Coupon Code</span>
+              <div style={{display:'flex',gap:'8px',marginTop:'4px'}}>
+                <input
+                  value={coupon}
+                  onChange={e=>setCoupon(e.target.value)}
+                  placeholder="Enter VAIDHYA10 or HEALTH50"
+                  style={{flex:1}}
+                />
+                <button type="button" className="btn ghost" onClick={applyCoupon} style={{padding:'10px 14px'}}>Apply</button>
+              </div>
+              {couponMsg&&<small style={{display:'block',marginTop:'4px',color:couponMsg.includes('✅')?'#065f46':'#b91c1c'}}>{couponMsg}</small>}
+            </label>
+
+            {discount>0&&<div className="sumline" style={{color:'#065f46'}}><span>Discount ({appliedCoupon})</span><b>−{money(discount)}</b></div>}
+            <div className="sumline total"><span>Total</span><b>{money(finalTotal)}</b></div>
 
             <button 
               className="btn full" 
