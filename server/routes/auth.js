@@ -89,4 +89,54 @@ router.get('/me', authenticateToken, async (req, res) => {
   return res.json(req.user);
 });
 
+router.post('/google', async (req, res) => {
+  try {
+    const { credential, email: rawEmail, name: rawName } = req.body || {};
+    let email = rawEmail;
+    let name = rawName;
+
+    if (credential) {
+      const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+      if (!verifyRes.ok) {
+        return res.status(401).json({ detail: 'Invalid Google credential' });
+      }
+      const payload = await verifyRes.json();
+      email = payload.email;
+      name = payload.name || payload.email.split('@')[0];
+    }
+
+    if (!email) {
+      return res.status(400).json({ detail: 'Google account email is required' });
+    }
+
+    let user = await db.users.findByEmail(email);
+    if (!user) {
+      const randomHash = await bcrypt.hash(Math.random().toString(36).slice(2) + Date.now(), 10);
+      user = await db.users.create({
+        name: (name || email.split('@')[0]).trim(),
+        email: email.trim(),
+        phone: '',
+        passwordHash: randomHash,
+        role: 'customer',
+      });
+    }
+
+    const token = generateToken(user);
+    return res.json({
+      access_token: token,
+      token_type: 'bearer',
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+      },
+    });
+  } catch (err) {
+    console.error('Google auth error:', err);
+    return res.status(500).json({ detail: 'Google sign-in failed. Please try again.' });
+  }
+});
+
 export default router;
