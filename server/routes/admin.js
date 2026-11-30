@@ -193,9 +193,23 @@ router.get('/offer', async (req, res) => {
 });
 
 router.put('/offer', async (req, res) => {
-  const { text, active } = req.body || {};
-  const updated = await db.offer.update({ text, active });
+  const { text, code, discountPercent, active } = req.body || {};
+  const updated = await db.offer.update({ text, code, discountPercent, active });
   return res.json(updated);
+});
+
+router.post('/coupons', async (req, res) => {
+  const { code, discountPercent } = req.body || {};
+  if (!code || !String(code).trim()) {
+    return res.status(400).json({ detail: 'Coupon code is required' });
+  }
+  const created = await db.offer.addCoupon({ code, discountPercent });
+  return res.status(201).json(created);
+});
+
+router.delete('/coupons/:code', async (req, res) => {
+  await db.offer.removeCoupon(req.params.code);
+  return res.json({ message: 'Coupon removed' });
 });
 
 router.post('/categories', async (req, res) => {

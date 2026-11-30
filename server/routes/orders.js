@@ -70,7 +70,13 @@ router.post('/', authenticateToken, async (req, res) => {
     // Apply coupon discount if valid
     let discount = 0;
     const code = typeof coupon_code === 'string' ? coupon_code.trim().toUpperCase() : '';
-    if (code === 'VAIDHYA10') {
+    const activeOffer = await db.offer.get();
+    const matchedCoupon = activeOffer?.coupons?.find(c => c.code === code);
+    if (code && matchedCoupon) {
+      discount = calculatedTotal * ((Number(matchedCoupon.discountPercent) || 0) / 100);
+    } else if (code && activeOffer?.active && activeOffer?.code && code === activeOffer.code.toUpperCase()) {
+      discount = calculatedTotal * ((Number(activeOffer.discountPercent) || 0) / 100);
+    } else if (code === 'VAIDHYA10') {
       discount = calculatedTotal * 0.1;
     } else if (code === 'HEALTH50' && calculatedTotal >= 200) {
       discount = 50;

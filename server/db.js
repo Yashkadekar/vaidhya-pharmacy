@@ -30,9 +30,15 @@ const memoryStore = {
   nextOrderId: 1,
   nextRxId: 1,
   offer: {
-    text: '🎉 Special Offer: Use code VAIDHYA10 for 10% OFF or HEALTH50 for ₹50 OFF (orders ₹200+) • Delivery across Indore & India',
+    text: '🎉 Special Offer: Use code VAIDHYA10 for 10% OFF • Delivery across Indore & India',
+    code: 'VAIDHYA10',
+    discountPercent: 10,
     active: true,
   },
+  coupons: [
+    { code: 'VAIDHYA10', discountPercent: 10 },
+    { code: 'HEALTH50', discountPercent: 15 },
+  ],
   categories: [
     { name: 'Medicines', icon: '💊' },
     { name: 'Vitamins', icon: '✨' },
@@ -551,12 +557,32 @@ export const db = {
 
   offer: {
     async get() {
-      return memoryStore.offer;
+      return { ...memoryStore.offer, coupons: memoryStore.coupons };
     },
-    async update({ text, active }) {
+    async update({ text, code, discountPercent, active }) {
       if (text !== undefined) memoryStore.offer.text = String(text);
+      if (code !== undefined) memoryStore.offer.code = String(code).trim().toUpperCase();
+      if (discountPercent !== undefined) memoryStore.offer.discountPercent = Math.max(0, Math.min(100, Number(discountPercent) || 0));
       if (active !== undefined) memoryStore.offer.active = Boolean(active);
-      return memoryStore.offer;
+      return { ...memoryStore.offer, coupons: memoryStore.coupons };
+    },
+    async addCoupon({ code, discountPercent }) {
+      const clean = String(code || '').trim().toUpperCase();
+      if (!clean) return null;
+      const pct = Math.max(0, Math.min(100, Number(discountPercent) || 0));
+      const existing = memoryStore.coupons.find(c => c.code === clean);
+      if (existing) {
+        existing.discountPercent = pct;
+        return existing;
+      }
+      const item = { code: clean, discountPercent: pct };
+      memoryStore.coupons.push(item);
+      return item;
+    },
+    async removeCoupon(code) {
+      const clean = String(code || '').trim().toUpperCase();
+      memoryStore.coupons = memoryStore.coupons.filter(c => c.code !== clean);
+      return true;
     },
   },
 
