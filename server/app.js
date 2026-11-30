@@ -39,6 +39,7 @@ app.get('/api/health', handleHealth);
 // Mount API router
 const apiRouter = express.Router();
 apiRouter.get('/health', handleHealth);
+apiRouter.get('/offer', async (req, res) => res.json(await db.offer.get()));
 apiRouter.use('/auth', authRoutes);
 apiRouter.use('/products', productRoutes);
 apiRouter.use('/orders', orderRoutes);

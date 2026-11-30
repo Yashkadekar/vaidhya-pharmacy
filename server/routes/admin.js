@@ -188,4 +188,14 @@ router.get('/reports', async (req, res) => {
   }
 });
 
+router.get('/offer', async (req, res) => {
+  return res.json(await db.offer.get());
+});
+
+router.put('/offer', async (req, res) => {
+  const { text, active } = req.body || {};
+  const updated = await db.offer.update({ text, active });
+  return res.json(updated);
+});
+
 export default router;

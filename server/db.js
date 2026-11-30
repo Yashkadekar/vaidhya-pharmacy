@@ -29,6 +29,10 @@ const memoryStore = {
   nextProductId: 1,
   nextOrderId: 1,
   nextRxId: 1,
+  offer: {
+    text: '🎉 Special Offer: Use code VAIDHYA10 for 10% OFF or HEALTH50 for ₹50 OFF (orders ₹200+) • Delivery across Indore & India',
+    active: true,
+  },
 };
 
 // Seed default initial data
@@ -535,6 +539,17 @@ export const db = {
       orders_by_status: byStatus,
       low_stock_products: lowStockProducts,
     };
+  },
+
+  offer: {
+    async get() {
+      return memoryStore.offer;
+    },
+    async update({ text, active }) {
+      if (text !== undefined) memoryStore.offer.text = String(text);
+      if (active !== undefined) memoryStore.offer.active = Boolean(active);
+      return memoryStore.offer;
+    },
   },
 };
 
