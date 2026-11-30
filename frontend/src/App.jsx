@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {Routes,Route,Link,useNavigate,Navigate} from 'react-router-dom';
-import {Activity,ArrowRight,Search,ShoppingCart,User,Package,ShieldCheck,Truck,Heart,UploadCloud,LayoutDashboard,ClipboardList,Boxes,Users,LogOut,Plus,Menu,X,Phone,MapPin,CheckCircle2} from 'lucide-react';
+import {Activity,ArrowRight,Search,ShoppingCart,User,Package,ShieldCheck,Truck,Heart,UploadCloud,LayoutDashboard,ClipboardList,Boxes,Users,LogOut,Plus,Menu,X,Phone,MapPin,CheckCircle2,MessageCircle} from 'lucide-react';
 import api from './api';
 
 const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
@@ -35,7 +35,7 @@ function App(){
  const register=async(form)=>{const {data}=await api.post('/auth/register',form);localStorage.setItem('vaidhya_token',data.access_token);localStorage.setItem('vaidhya_user',JSON.stringify(data.user));setUser(data.user);return data.user};
  const add=(p)=>{setCart(old=>{const found=old.find(x=>x.id===p.id);return found?old.map(x=>x.id===p.id?{...x,qty:x.qty+1}:x):[...old,{...p,qty:1}]});setNotice('Added to your cart');setTimeout(()=>setNotice(''),2200)};
  const filtered=useMemo(()=>products.filter(p=>p.name.toLowerCase().includes(query.toLowerCase())),[products,query]);
- return <div className="app"><header className="top"><div className="wrap topinner"><Link to="/" className="brand"><span className="brandmark"><Activity size={27}/></span><span>Vaidhya <b>Pharmacy</b><small>Your Trusted Healthcare Partner</small></span></Link><div className="search"><Search size={18}/><input placeholder="Search medicines, healthcare & more" value={query} onChange={e=>{setQuery(e.target.value);nav('/')}}/></div><div className="toplinks"><Link to="/orders">Track Order</Link>{user?<button className="linkbtn" onClick={logout}><LogOut size={16}/> Logout</button>:<Link to="/login"><User size={16}/> Login</Link>}<Link to="/cart" className="cartlink"><ShoppingCart size={19}/> Cart <b>{cart.reduce((s,p)=>s+p.qty,0)}</b></Link></div><button className="hamb" onClick={()=>setMobile(!mobile)}>{mobile?<X/>:<Menu/>}</button></div></header>
+ return <div className="app"><div className="promobar">🎉 Special Offer: Use code <code>VAIDHYA10</code> for 10% OFF or <code>HEALTH50</code> for ₹50 OFF (orders ₹200+) • Delivery across Indore &amp; India</div><header className="top"><div className="wrap topinner"><Link to="/" className="brand"><span className="brandmark"><Activity size={27}/></span><span>Vaidhya <b>Pharmacy</b><small>Your Trusted Healthcare Partner</small></span></Link><div className="search"><Search size={18}/><input placeholder="Search medicines, healthcare & more" value={query} onChange={e=>{setQuery(e.target.value);nav('/')}}/></div><div className="toplinks"><Link to="/orders">Track Order</Link>{user?<button className="linkbtn" onClick={logout}><LogOut size={16}/> Logout</button>:<Link to="/login"><User size={16}/> Login</Link>}<Link to="/cart" className="cartlink"><ShoppingCart size={19}/> Cart <b>{cart.reduce((s,p)=>s+p.qty,0)}</b></Link></div><button className="hamb" onClick={()=>setMobile(!mobile)}>{mobile?<X/>:<Menu/>}</button></div></header>
  <nav className={'nav '+(mobile?'show':'')}><div className="wrap navinner"><Link to="/" onClick={()=>setMobile(false)}>Home</Link><a href="#categories" onClick={()=>setMobile(false)}>Categories</a><a href="#products" onClick={()=>setMobile(false)}>Shop</a><Link to="/prescription" onClick={()=>setMobile(false)}>Upload Prescription</Link><a href="#contact" onClick={()=>setMobile(false)}>Contact</a></div></nav>
  {notice&&<div className="toast">{notice}</div>}
  <Routes>
@@ -50,7 +50,44 @@ function App(){
  <Route path="/admin" element={user?.role==='admin'?<Admin products={products} refresh={refresh} logout={logout}/>:<AdminLogin onLogin={login} user={user} logout={logout}/>}/>
  <Route path="*" element={<Navigate to="/"/>}/>
  </Routes>
+ <ChatbotAndWhatsApp />
  </div>
+}
+
+function ChatbotAndWhatsApp(){
+  const [open,setOpen]=useState(false);
+  const [input,setInput]=useState('');
+  const [msgs,setMsgs]=useState([{from:'bot',text:'Hello! Welcome to Vaidhya Pharmacy. Ask me about store timings, delivery, coupons, or order tracking. For medical advice, please consult our pharmacist.'}]);
+  const reply=(q)=>{
+    const s=q.toLowerCase();
+    if(s.includes('dose')||s.includes('dosage')||s.includes('medicine for')||s.includes('symptom')||s.includes('fever')||s.includes('pain')||s.includes('diagnos'))
+      return 'I cannot diagnose medical conditions or recommend medicines/dosages. Please consult our qualified pharmacist at 99819 22469 or via WhatsApp.';
+    if(s.includes('time')||s.includes('timing')||s.includes('open')||s.includes('hour')||s.includes('address')||s.includes('location'))
+      return 'We are open Monday–Sunday at 3662-E, Sector Sudama Nagar, Indore. Call us at 99819 22469.';
+    if(s.includes('offer')||s.includes('coupon')||s.includes('discount'))
+      return 'Use code VAIDHYA10 for 10% OFF or HEALTH50 for ₹50 OFF on orders above ₹200!';
+    if(s.includes('deliver')||s.includes('shipping'))
+      return 'We deliver across Indore and locations outside Indore. Cash on Delivery (COD), UPI, and Online Payment are supported.';
+    if(s.includes('order')||s.includes('track'))
+      return 'You can track your orders anytime on the Track Order page (/orders) after signing in.';
+    return 'Thank you for reaching out! You can browse medicines, upload prescriptions, or chat with us on WhatsApp at +91 99819 22469.';
+  };
+  const send=(e)=>{
+    e.preventDefault();
+    if(!input.trim())return;
+    const q=input.trim();
+    setMsgs(m=>[...m,{from:'user',text:q},{from:'bot',text:reply(q)}]);
+    setInput('');
+  };
+  return <div className="floating-actions">
+    {open&&<div className="chat-box">
+      <div className="chat-head"><span>Vaidhya Assistant</span><button onClick={()=>setOpen(false)}>×</button></div>
+      <div className="chat-body">{msgs.map((m,i)=><div key={i} className={'chat-msg '+m.from}>{m.text}</div>)}</div>
+      <form className="chat-foot" onSubmit={send}><input value={input} onChange={e=>setInput(e.target.value)} placeholder="Ask a question..."/><button type="submit">Send</button></form>
+    </div>}
+    <a className="wa-fab" href="https://wa.me/919981922469" target="_blank" rel="noreferrer" title="Chat on WhatsApp"><MessageCircle size={24}/></a>
+    <button className="chat-fab" onClick={()=>setOpen(!open)}><MessageCircle size={18}/> {open?'Close Chat':'Help Chat'}</button>
+  </div>;
 }
 
 function Footer(){return <footer id="contact"><div className="wrap footgrid"><div><div className="brand inverse"><span className="brandmark"><Activity/></span><span>Vaidhya <b>Pharmacy</b><small>Your Trusted Healthcare Partner</small></span></div><p>Everyday healthcare, made more accessible.</p></div><div><b>Contact</b><p><Phone size={15}/> 99819 22469</p><p><MapPin size={15}/> 3662-E, Sector Sudama Nagar</p><small>Store timings and delivery coverage to be confirmed.</small></div><div><b>Customer care</b><p>Orders & delivery</p><p>Prescription assistance</p><p>Returns & refunds policy</p></div></div><div className="copyright">© {new Date().getFullYear()} Vaidhya Pharmacy. All rights reserved.</div></footer>}

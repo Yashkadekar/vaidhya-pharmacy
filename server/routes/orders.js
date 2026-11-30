@@ -6,7 +6,7 @@ const router = Router();
 
 router.post('/', authenticateToken, async (req, res) => {
   try {
-    const { items, address, payment_method = 'COD', prescription_id } = req.body || {};
+    const { items, address, payment_method = 'COD', prescription_id, coupon_code } = req.body || {};
 
     if (!address || typeof address !== 'string' || address.trim().length < 5) {
       return res.status(400).json({ detail: 'Please enter a valid complete delivery address' });
@@ -67,10 +67,20 @@ router.post('/', authenticateToken, async (req, res) => {
       }
     }
 
+    // Apply coupon discount if valid
+    let discount = 0;
+    const code = typeof coupon_code === 'string' ? coupon_code.trim().toUpperCase() : '';
+    if (code === 'VAIDHYA10') {
+      discount = calculatedTotal * 0.1;
+    } else if (code === 'HEALTH50' && calculatedTotal >= 200) {
+      discount = 50;
+    }
+    const finalTotal = Math.max(0, Math.round((calculatedTotal - discount) * 100) / 100);
+
     const order = await db.orders.create({
       userId: req.user.id,
       items: validatedItems,
-      total: Math.round(calculatedTotal * 100) / 100,
+      total: finalTotal,
       address: address.trim(),
       paymentMethod: payment_method,
       prescriptionId: prescription_id ? Number(prescription_id) : null,
