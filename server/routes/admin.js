@@ -199,11 +199,11 @@ router.put('/offer', async (req, res) => {
 });
 
 router.post('/coupons', async (req, res) => {
-  const { code, discountPercent } = req.body || {};
+  const { code, discountPercent, minOrder } = req.body || {};
   if (!code || !String(code).trim()) {
     return res.status(400).json({ detail: 'Coupon code is required' });
   }
-  const created = await db.offer.addCoupon({ code, discountPercent });
+  const created = await db.offer.addCoupon({ code, discountPercent, minOrder });
   return res.status(201).json(created);
 });
 

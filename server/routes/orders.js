@@ -72,7 +72,7 @@ router.post('/', authenticateToken, async (req, res) => {
     const code = typeof coupon_code === 'string' ? coupon_code.trim().toUpperCase() : '';
     const activeOffer = await db.offer.get();
     const matchedCoupon = activeOffer?.coupons?.find(c => c.code === code);
-    if (code && matchedCoupon) {
+    if (code && matchedCoupon && calculatedTotal >= (Number(matchedCoupon.minOrder) || 0)) {
       discount = calculatedTotal * ((Number(matchedCoupon.discountPercent) || 0) / 100);
     } else if (code && activeOffer?.active && activeOffer?.code && code === activeOffer.code.toUpperCase()) {
       discount = calculatedTotal * ((Number(activeOffer.discountPercent) || 0) / 100);

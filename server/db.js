@@ -36,8 +36,8 @@ const memoryStore = {
     active: true,
   },
   coupons: [
-    { code: 'VAIDHYA10', discountPercent: 10 },
-    { code: 'HEALTH50', discountPercent: 15 },
+    { code: 'VAIDHYA10', discountPercent: 10, minOrder: 0 },
+    { code: 'HEALTH50', discountPercent: 15, minOrder: 200 },
   ],
   categories: [
     { name: 'Medicines', icon: '💊' },
@@ -566,16 +566,18 @@ export const db = {
       if (active !== undefined) memoryStore.offer.active = Boolean(active);
       return { ...memoryStore.offer, coupons: memoryStore.coupons };
     },
-    async addCoupon({ code, discountPercent }) {
+    async addCoupon({ code, discountPercent, minOrder = 0 }) {
       const clean = String(code || '').trim().toUpperCase();
       if (!clean) return null;
       const pct = Math.max(0, Math.min(100, Number(discountPercent) || 0));
+      const min = Math.max(0, Number(minOrder) || 0);
       const existing = memoryStore.coupons.find(c => c.code === clean);
       if (existing) {
         existing.discountPercent = pct;
+        existing.minOrder = min;
         return existing;
       }
-      const item = { code: clean, discountPercent: pct };
+      const item = { code: clean, discountPercent: pct, minOrder: min };
       memoryStore.coupons.push(item);
       return item;
     },
