@@ -198,4 +198,18 @@ router.put('/offer', async (req, res) => {
   return res.json(updated);
 });
 
+router.post('/categories', async (req, res) => {
+  const { name, icon } = req.body || {};
+  if (!name || !String(name).trim()) {
+    return res.status(400).json({ detail: 'Category name is required' });
+  }
+  const created = await db.categories.add({ name, icon });
+  return res.status(201).json(created);
+});
+
+router.delete('/categories/:name', async (req, res) => {
+  await db.categories.remove(req.params.name);
+  return res.json({ message: 'Category removed' });
+});
+
 export default router;

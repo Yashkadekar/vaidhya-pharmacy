@@ -40,6 +40,7 @@ app.get('/api/health', handleHealth);
 const apiRouter = express.Router();
 apiRouter.get('/health', handleHealth);
 apiRouter.get('/offer', async (req, res) => res.json(await db.offer.get()));
+apiRouter.get('/categories', async (req, res) => res.json(await db.categories.list()));
 apiRouter.use('/auth', authRoutes);
 apiRouter.use('/products', productRoutes);
 apiRouter.use('/orders', orderRoutes);

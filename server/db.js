@@ -33,6 +33,14 @@ const memoryStore = {
     text: '🎉 Special Offer: Use code VAIDHYA10 for 10% OFF or HEALTH50 for ₹50 OFF (orders ₹200+) • Delivery across Indore & India',
     active: true,
   },
+  categories: [
+    { name: 'Medicines', icon: '💊' },
+    { name: 'Vitamins', icon: '✨' },
+    { name: 'Personal Care', icon: '🧴' },
+    { name: 'Health Devices', icon: '🩺' },
+    { name: 'Baby Care', icon: '👶' },
+    { name: 'Wellness', icon: '🌿' },
+  ],
 };
 
 // Seed default initial data
@@ -549,6 +557,26 @@ export const db = {
       if (text !== undefined) memoryStore.offer.text = String(text);
       if (active !== undefined) memoryStore.offer.active = Boolean(active);
       return memoryStore.offer;
+    },
+  },
+
+  categories: {
+    async list() {
+      return memoryStore.categories;
+    },
+    async add({ name, icon = '💊' }) {
+      const clean = String(name || '').trim();
+      if (!clean) return null;
+      const exists = memoryStore.categories.find(c => c.name.toLowerCase() === clean.toLowerCase());
+      if (exists) return exists;
+      const item = { name: clean, icon: icon || '💊' };
+      memoryStore.categories.push(item);
+      return item;
+    },
+    async remove(name) {
+      const clean = String(name || '').toLowerCase();
+      memoryStore.categories = memoryStore.categories.filter(c => c.name.toLowerCase() !== clean);
+      return true;
     },
   },
 };
